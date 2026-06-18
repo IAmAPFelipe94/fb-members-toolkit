@@ -244,13 +244,23 @@ var bmFn = function() {
 };
 document.getElementById('bookmarklet-link').href = 'javascript:(' + bmFn.toString() + ')();';
 
-/* Today's date in DD/MM/YYYY */
+/* Today's date in DD/MM/YYYY for CSV content */
 function getToday() {
   var d = new Date();
   var dd = String(d.getDate()).padStart(2,'0');
   var mm = String(d.getMonth()+1).padStart(2,'0');
   var yyyy = d.getFullYear();
   return dd + '/' + mm + '/' + yyyy;
+}
+
+/* Filename format: fb_users_17_Jun_26 */
+function getFilenameDate() {
+  var d = new Date();
+  var dd = d.getDate();
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var mon = months[d.getMonth()];
+  var yy = String(d.getFullYear()).slice(2);
+  return 'fb_users_' + dd + '_' + mon + '_' + yy;
 }
 
 /* Tabs */
@@ -421,8 +431,7 @@ function exportCSV() {
   var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  var dd = today.replace(/\//g,'_');
-  a.download = 'fb_members_' + dd + '.csv';
+  a.download = getFilenameDate() + '.csv';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
