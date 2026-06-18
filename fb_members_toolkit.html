@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FB Members Toolkit</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f5f3; --surface: #ffffff; --surface2: #f0efed;
+  --border: #e2e0db; --border2: #ccc9c2;
+  --text: #1a1a18; --text2: #6b6860; --text3: #9a9890;
+  --blue: #1877F2; --blue-bg: #eef4fe; --blue-text: #0d47a1;
+  --green: #0F6E56; --green-bg: #E1F5EE;
+  --red-bg: #FCEBEB; --red-text: #791F1F;
+  --radius: 10px; --radius-sm: 6px;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 32px; display: flex; align-items: center; gap: 12px; }
+.logo { width: 36px; height: 36px; background: #1877F2; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.logo svg { width: 22px; height: 22px; fill: white; }
+header h1 { font-size: 17px; font-weight: 600; }
+header p { font-size: 13px; color: var(--text2); margin-top: 1px; }
+.main { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+.tabs { display: flex; gap: 0; margin-bottom: 28px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface2); }
+.tab-btn { flex: 1; padding: 13px 20px; border: none; background: transparent; color: var(--text2); font-size: 15px; font-weight: 500; cursor: pointer; transition: all 0.15s; text-align: center; }
+.tab-btn:first-child { border-right: 1px solid var(--border); }
+.tab-btn.active { background: var(--surface); color: var(--text); font-weight: 600; }
+.tab-btn:hover:not(.active) { background: #e8e6e0; color: var(--text); }
+.panel { display: none; }
+.panel.active { display: block; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 16px; }
+.card-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.card-desc { font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 16px; }
+.info-box { background: var(--blue-bg); border-left: 3px solid var(--blue); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 12px 16px; font-size: 13px; color: var(--blue-text); line-height: 1.6; margin-bottom: 20px; }
+.step-list { list-style: none; }
+.step-item { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.step-item:last-child { border-bottom: none; padding-bottom: 0; }
+.step-num { width: 30px; height: 30px; border-radius: 50%; background: var(--surface2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--text2); flex-shrink: 0; margin-top: 1px; }
+.step-body { flex: 1; }
+.step-title { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+.step-desc { font-size: 13px; color: var(--text2); line-height: 1.55; }
+.bookmarklet-box { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 16px; }
+.bookmarklet-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+#bookmarklet-link { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: #1877F2; color: #fff; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; text-decoration: none; cursor: grab; }
+.drag-hint { font-size: 12px; color: var(--text3); margin-top: 10px; }
+.code-block { background: #1a1a18; color: #a8e6d0; border-radius: var(--radius-sm); padding: 12px 16px; font-family: monospace; font-size: 12px; line-height: 1.6; word-break: break-all; margin-top: 8px; }
+.copy-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 14px; font-size: 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 500; }
+.copy-btn:hover { background: var(--surface2); }
+.copy-btn.copied { color: var(--green); border-color: var(--green); }
+.drop-zone { border: 2px dashed var(--border2); border-radius: var(--radius); padding: 48px 24px; text-align: center; cursor: pointer; background: var(--surface); transition: all 0.15s; }
+.drop-zone:hover, .drop-zone.drag-over { background: var(--blue-bg); border-color: var(--blue); }
+.drop-icon { font-size: 40px; display: block; margin-bottom: 12px; }
+.drop-zone h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.drop-zone p { font-size: 13px; color: var(--text2); }
+#file-input { display: none; }
+.results-area { display: none; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.stat-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+.stat-label { font-size: 11px; color: var(--text2); margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-val { font-size: 26px; font-weight: 700; }
+.table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; max-height: 360px; overflow-y: auto; margin-bottom: 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+thead { position: sticky; top: 0; z-index: 1; }
+th { background: var(--surface2); font-weight: 600; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface2); }
+.col-num { width: 40px; }
+.col-first { width: 15%; }
+.col-last { width: 20%; }
+.col-email { width: 30%; }
+.col-date { width: 12%; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.badge-ok { background: var(--green-bg); color: var(--green); }
+.badge-no { background: var(--red-bg); color: var(--red-text); }
+.action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; background: var(--text); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn-primary:hover { opacity: 0.85; }
+.btn-sec { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; background: var(--surface); color: var(--text); border: 1px solid var(--border2); border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; cursor: pointer; }
+.btn-sec:hover { background: var(--surface2); }
+footer { text-align: center; padding: 24px; font-size: 12px; color: var(--text3); border-top: 1px solid var(--border); margin-top: 32px; }
+.warn-box { background: #FAEEDA; border-left: 3px solid #BA7517; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 14px; font-size: 13px; color: #633806; line-height: 1.6; margin-bottom: 16px; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+  </div>
+  <div>
+    <h1>FB Members Toolkit</h1>
+    <p>Automate your daily Facebook group member export workflow</p>
+  </div>
+</header>
+
+<div class="main">
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-step1" onclick="showTab('step1')">&#128204; Step 1 &mdash; Get the HTML</button>
+    <button class="tab-btn" id="tab-step2" onclick="showTab('step2')">&#128196; Step 2 &mdash; Parse &amp; Export CSV</button>
+  </div>
+
+  <!-- PANEL 1 -->
+  <div class="panel active" id="panel-step1">
+    <div class="info-box">
+      <strong>One-time setup:</strong> drag the blue button below to your browser bookmarks bar. After that, just click it every day on the Facebook page — it scrolls through all requests and downloads the HTML automatically.
+    </div>
+
+    <div class="bookmarklet-box">
+      <div class="bookmarklet-label">&#128449; Drag this button to your bookmarks bar:</div>
+      <a id="bookmarklet-link" href="#">&#128247; FB Members &rarr; HTML</a>
+      <div class="drag-hint">&#8593; Drag it up to the bookmarks bar (the bar just below your browser address bar)</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Daily steps</div>
+      <ul class="step-list">
+        <li class="step-item">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Go to your Facebook Group &rarr; Members &rarr; Requests</div>
+            <div class="step-desc">Sort by <strong>Oldest first</strong> before continuing.</div>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Click the "FB Members &rarr; HTML" bookmark</div>
+            <div class="step-desc">It auto-scrolls to load all pending requests. For 500+ members this takes ~30&ndash;60 seconds. When done, <code>fb_users.html</code> downloads automatically.</div>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Click "Accept all" on Facebook</div>
+            <div class="step-desc">Approve the member requests as usual.</div>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">Click Step 2 above &rarr; upload fb_users.html &rarr; export CSV</div>
+            <div class="step-desc">Click the <strong>Step 2</strong> tab at the top, drop in the file, and download your CSV ready for Google Drive.</div>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Manual scroll script (optional)</div>
+      <div class="card-desc">If you prefer to run it yourself in the browser console (F12 &rarr; Console), paste this:</div>
+      <div class="code-block" id="scroll-code">setInterval(function() {window.scrollTo(0, document.body.scrollHeight)}, 800);</div>
+      <button class="copy-btn" id="copy-btn-scroll" onclick="copyCode()">&#128203; Copy script</button>
+    </div>
+  </div>
+
+  <!-- PANEL 2 -->
+  <div class="panel" id="panel-step2">
+    <div class="info-box">
+      Upload the <strong>fb_users.html</strong> file from Step 1. The tool will extract <strong>First Name, Last Name, Email Address, Date</strong> — same columns as your existing CSV format — and export a ready-to-upload CSV.
+    </div>
+
+    <div class="warn-box" id="warn-box"></div>
+
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <span class="drop-icon">&#128228;</span>
+      <h3>Drop fb_users.html here</h3>
+      <p>or click to browse &mdash; accepts .html files only</p>
+    </div>
+    <input type="file" id="file-input" accept=".html,.htm">
+
+    <div class="results-area" id="results-area">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Members found</div>
+          <div class="stat-val" id="stat-total">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">With email</div>
+          <div class="stat-val" id="stat-emails">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Missing email</div>
+          <div class="stat-val" id="stat-missing">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Date</div>
+          <div class="stat-val" id="stat-date" style="font-size:16px;padding-top:6px">—</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th class="col-first">First Name</th>
+              <th class="col-last">Last Name</th>
+              <th class="col-email">Email Address</th>
+              <th class="col-date">Date</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+
+      <div class="action-row">
+        <button class="btn-primary" onclick="exportCSV()">&#11015; Export CSV</button>
+        <button class="btn-sec" onclick="resetParser()">&#8635; Upload another file</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>FB Members Toolkit &mdash; runs entirely in your browser, no data leaves your computer</footer>
+
+<script>
+var extractedData = [];
+var today = '';
+
+/* Bookmarklet */
+var bmFn = function() {
+  var delay = 800, maxNoChange = 8, noChange = 0, lastH = 0;
+  alert('Scrolling started — please wait. The file will download when done. Do not close this tab.');
+  var t = setInterval(function() {
+    window.scrollTo(0, document.body.scrollHeight);
+    var h = document.body.scrollHeight;
+    if (h === lastH) {
+      noChange++;
+      if (noChange >= maxNoChange) {
+        clearInterval(t);
+        var b = new Blob([document.documentElement.outerHTML], {type:'text/html'});
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = 'fb_users.html';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        alert('Done! fb_users.html downloaded. Open the toolkit and click Step 2.');
+      }
+    } else { noChange = 0; lastH = h; }
+  }, delay);
+};
+document.getElementById('bookmarklet-link').href = 'javascript:(' + bmFn.toString() + ')();';
+
+/* Today's date in DD/MM/YYYY */
+function getToday() {
+  var d = new Date();
+  var dd = String(d.getDate()).padStart(2,'0');
+  var mm = String(d.getMonth()+1).padStart(2,'0');
+  var yyyy = d.getFullYear();
+  return dd + '/' + mm + '/' + yyyy;
+}
+
+/* Tabs */
+function showTab(name) {
+  document.getElementById('panel-step1').classList.remove('active');
+  document.getElementById('panel-step2').classList.remove('active');
+  document.getElementById('tab-step1').classList.remove('active');
+  document.getElementById('tab-step2').classList.remove('active');
+  document.getElementById('panel-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+/* Copy */
+function copyCode() {
+  navigator.clipboard.writeText(document.getElementById('scroll-code').textContent.trim()).then(function() {
+    var btn = document.getElementById('copy-btn-scroll');
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(function() { btn.textContent = '📋 Copy script'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+/* Drag & drop */
+var dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', function() { dz.classList.remove('drag-over'); });
+dz.addEventListener('drop', function(e) {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+document.getElementById('file-input').addEventListener('change', function(e) {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+
+function processFile(file) {
+  var r = new FileReader();
+  r.onload = function(e) { parseHTML(e.target.result); };
+  r.readAsText(file);
+}
+
+/* Split a full name into first + last */
+function splitName(fullName) {
+  var parts = fullName.trim().split(/\s+/);
+  if (parts.length === 0) return {first: '', last: ''};
+  if (parts.length === 1) return {first: parts[0], last: ''};
+  var first = parts[0];
+  var last = parts.slice(1).join(' ');
+  return {first: first, last: last};
+}
+
+function parseHTML(html) {
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(html, 'text/html');
+  var members = [];
+  var seen = new Set();
+  today = getToday();
+
+  /* Extract emails */
+  var emailRegex = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
+  var allEmails = [];
+  var emailSet = new Set();
+  (html.match(emailRegex) || []).forEach(function(e) {
+    var el = e.toLowerCase();
+    if (!el.includes('facebook.com') && !el.includes('sentry') && !el.includes('example')
+        && !el.includes('fbcdn') && !el.includes('@2x') && !el.includes('fb.com')
+        && !emailSet.has(el)) {
+      emailSet.add(el);
+      allEmails.push(e);
+    }
+  });
+
+  /* Extract member names from profile links */
+  var skipPaths = ['/groups/','/photo','/video','/event','/r.php','/login',
+                   '/help','/pages/','/ads/','/marketplace/','/watch','/gaming',
+                   '/fundraisers','/saved','/friends','/messages','/notifications',
+                   '/settings','/privacy','/about','/policies'];
+
+  doc.querySelectorAll('a[href]').forEach(function(a) {
+    var href = (a.getAttribute('href') || '').split('?')[0].split('#')[0];
+    if (!href.includes('facebook.com/') && !href.startsWith('/')) return;
+    if (skipPaths.some(function(s) { return href.includes(s); })) return;
+    var name = (a.textContent || '').replace(/\s+/g,' ').trim();
+    if (name.length < 2 || name.length > 80 || /^\d+$/.test(name)) return;
+    if (/^(see|view|follow|like|share|comment|join|cancel|confirm|ignore|delete|more|less|edit|add|remove|report|block|facebook|home|menu|search|notifications|messenger)$/i.test(name)) return;
+    var full = href.startsWith('/') ? 'https://www.facebook.com' + href : href;
+    var key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      members.push({ fullName: name, email: '' });
+    }
+  });
+
+  /* Fallback if too few found */
+  if (members.length < 5) {
+    doc.querySelectorAll('[role="listitem"] [dir="auto"], h3, h4').forEach(function(el) {
+      var txt = (el.textContent || '').replace(/\s+/g,' ').trim();
+      if (txt.length > 2 && txt.length < 60 && !seen.has(txt.toLowerCase())) {
+        seen.add(txt.toLowerCase());
+        members.push({ fullName: txt, email: '' });
+      }
+    });
+  }
+
+  /* Match emails to members */
+  allEmails.forEach(function(email, i) {
+    if (members[i]) members[i].email = email;
+  });
+
+  /* Split names and build final records */
+  extractedData = members.map(function(m) {
+    var n = splitName(m.fullName);
+    return { first: n.first, last: n.last, email: m.email, date: today };
+  });
+
+  renderResults(extractedData);
+}
+
+function renderResults(data) {
+  var withEmail = data.filter(function(r){return r.email;}).length;
+  var missing = data.length - withEmail;
+  document.getElementById('stat-total').textContent = data.length;
+  document.getElementById('stat-emails').textContent = withEmail;
+  document.getElementById('stat-missing').textContent = missing;
+  document.getElementById('stat-date').textContent = today;
+
+  if (missing > 0) {
+    var wb = document.getElementById('warn-box');
+    wb.style.display = 'block';
+    wb.textContent = missing + ' member(s) have no email found in the HTML. They will still be included in the CSV with a blank email column.';
+  }
+
+  var tbody = document.getElementById('results-body');
+  tbody.innerHTML = '';
+  data.slice(0,300).forEach(function(r,i) {
+    var tr = document.createElement('tr');
+    var emailCell = r.email
+      ? '<span style="color:var(--text)">' + esc(r.email) + '</span>'
+      : '<span class="badge badge-no">missing</span>';
+    tr.innerHTML = '<td class="col-num" style="color:var(--text3)">'+(i+1)+'</td>'
+      +'<td class="col-first">'+esc(r.first)+'</td>'
+      +'<td class="col-last">'+esc(r.last)+'</td>'
+      +'<td class="col-email">'+emailCell+'</td>'
+      +'<td class="col-date" style="color:var(--text2)">'+esc(r.date)+'</td>';
+    tbody.appendChild(tr);
+  });
+  if (data.length > 300) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="5" style="text-align:center;color:var(--text3);padding:14px;font-size:13px">... and '+(data.length-300)+' more — all included in the CSV</td>';
+    tbody.appendChild(tr);
+  }
+
+  document.getElementById('drop-zone').style.display = 'none';
+  document.getElementById('results-area').style.display = 'block';
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function exportCSV() {
+  var rows = [['First Name','Last Name','Email Address','Date']];
+  extractedData.forEach(function(r) {
+    rows.push([r.first, r.last, r.email, r.date]);
+  });
+  var csv = rows.map(function(r) {
+    return r.map(function(v) { return '"' + String(v).replace(/"/g,'""') + '"'; }).join(',');
+  }).join('\r\n');
+  var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  var dd = today.replace(/\//g,'_');
+  a.download = 'fb_members_' + dd + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function resetParser() {
+  extractedData = [];
+  document.getElementById('file-input').value = '';
+  document.getElementById('drop-zone').style.display = 'block';
+  document.getElementById('results-area').style.display = 'none';
+  document.getElementById('warn-box').style.display = 'none';
+}
+</script>
+</body>
+</html>
