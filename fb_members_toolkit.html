@@ -81,6 +81,9 @@ tr:hover td { background: var(--surface2); }
 .btn-sec:hover { background: var(--surface2); }
 footer { text-align: center; padding: 24px; font-size: 12px; color: var(--text3); border-top: 1px solid var(--border); margin-top: 32px; }
 .warn-box { background: #FAEEDA; border-left: 3px solid #BA7517; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 14px; font-size: 13px; color: #633806; line-height: 1.6; margin-bottom: 16px; display: none; }
+.processing { text-align: center; padding: 40px; color: var(--text2); font-size: 14px; display: none; }
+.spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -159,7 +162,7 @@ footer { text-align: center; padding: 24px; font-size: 12px; color: var(--text3)
   <!-- PANEL 2 -->
   <div class="panel" id="panel-step2">
     <div class="info-box">
-      Upload the <strong>fb_users.html</strong> file from Step 1. The tool will extract <strong>First Name, Last Name, Email Address, Date</strong> — same columns as your existing CSV format — and export a ready-to-upload CSV.
+      Upload the <strong>fb_users.html</strong> file from Step 1. Extracts <strong>First Name, Last Name, Email Address, Date</strong> and exports a CSV ready for Google Drive.
     </div>
 
     <div class="warn-box" id="warn-box"></div>
@@ -170,6 +173,11 @@ footer { text-align: center; padding: 24px; font-size: 12px; color: var(--text3)
       <p>or click to browse &mdash; accepts .html files only</p>
     </div>
     <input type="file" id="file-input" accept=".html,.htm">
+
+    <div class="processing" id="processing">
+      <div class="spinner"></div><br>
+      Parsing HTML file, please wait...
+    </div>
 
     <div class="results-area" id="results-area">
       <div class="stats-grid">
@@ -244,33 +252,27 @@ var bmFn = function() {
 };
 document.getElementById('bookmarklet-link').href = 'javascript:(' + bmFn.toString() + ')();';
 
-/* Today's date in DD/MM/YYYY for CSV content */
+/* Date helpers */
 function getToday() {
   var d = new Date();
-  var dd = String(d.getDate()).padStart(2,'0');
-  var mm = String(d.getMonth()+1).padStart(2,'0');
-  var yyyy = d.getFullYear();
-  return dd + '/' + mm + '/' + yyyy;
+  return String(d.getDate()).padStart(2,'0') + '/' +
+         String(d.getMonth()+1).padStart(2,'0') + '/' +
+         d.getFullYear();
 }
-
-/* Filename format: fb_users_17_Jun_26 */
 function getFilenameDate() {
   var d = new Date();
-  var dd = d.getDate();
   var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var mon = months[d.getMonth()];
-  var yy = String(d.getFullYear()).slice(2);
-  return 'fb_users_' + dd + '_' + mon + '_' + yy;
+  return 'fb_users_' + d.getDate() + '_' + months[d.getMonth()] + '_' + String(d.getFullYear()).slice(2);
 }
 
 /* Tabs */
 function showTab(name) {
-  document.getElementById('panel-step1').classList.remove('active');
-  document.getElementById('panel-step2').classList.remove('active');
-  document.getElementById('tab-step1').classList.remove('active');
-  document.getElementById('tab-step2').classList.remove('active');
-  document.getElementById('panel-' + name).classList.add('active');
-  document.getElementById('tab-' + name).classList.add('active');
+  ['step1','step2'].forEach(function(s) {
+    document.getElementById('panel-'+s).classList.remove('active');
+    document.getElementById('tab-'+s).classList.remove('active');
+  });
+  document.getElementById('panel-'+name).classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
 }
 
 /* Copy */
@@ -296,123 +298,104 @@ document.getElementById('file-input').addEventListener('change', function(e) {
 });
 
 function processFile(file) {
+  document.getElementById('drop-zone').style.display = 'none';
+  document.getElementById('processing').style.display = 'block';
   var r = new FileReader();
-  r.onload = function(e) { parseHTML(e.target.result); };
+  r.onload = function(e) {
+    setTimeout(function() { parseHTML(e.target.result); }, 50);
+  };
   r.readAsText(file);
 }
 
-/* Split a full name into first + last */
+/* Split full name into first + last */
 function splitName(fullName) {
   var parts = fullName.trim().split(/\s+/);
-  if (parts.length === 0) return {first: '', last: ''};
-  if (parts.length === 1) return {first: parts[0], last: ''};
-  var first = parts[0];
-  var last = parts.slice(1).join(' ');
-  return {first: first, last: last};
+  if (parts.length === 0) return {first:'', last:''};
+  if (parts.length === 1) return {first:parts[0], last:''};
+  return {first:parts[0], last:parts.slice(1).join(' ')};
 }
 
 function parseHTML(html) {
-  var parser = new DOMParser();
-  var doc = parser.parseFromString(html, 'text/html');
-  var members = [];
-  var seen = new Set();
   today = getToday();
 
-  /* Extract emails */
+  /* ---- Extract emails ---- */
   var emailRegex = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
-  var allEmails = [];
   var emailSet = new Set();
-  (html.match(emailRegex) || []).forEach(function(e) {
+  var allEmails = [];
+  var skipDomains = ['facebook.com','sentry','example','fbcdn','@2x','fb.com','w3.org','schema.org'];
+  var m;
+  while ((m = emailRegex.exec(html)) !== null) {
+    var e = m[0];
     var el = e.toLowerCase();
-    if (!el.includes('facebook.com') && !el.includes('sentry') && !el.includes('example')
-        && !el.includes('fbcdn') && !el.includes('@2x') && !el.includes('fb.com')
-        && !emailSet.has(el)) {
+    if (!skipDomains.some(function(s){return el.includes(s);}) && !emailSet.has(el)) {
       emailSet.add(el);
-      allEmails.push(e);
+      allEmails.push({email: e, pos: m.index});
     }
-  });
-
-  /* Extract member names from profile links */
-  var skipPaths = ['/groups/','/photo','/video','/event','/r.php','/login',
-                   '/help','/pages/','/ads/','/marketplace/','/watch','/gaming',
-                   '/fundraisers','/saved','/friends','/messages','/notifications',
-                   '/settings','/privacy','/about','/policies'];
-
-  doc.querySelectorAll('a[href]').forEach(function(a) {
-    var href = (a.getAttribute('href') || '').split('?')[0].split('#')[0];
-    if (!href.includes('facebook.com/') && !href.startsWith('/')) return;
-    if (skipPaths.some(function(s) { return href.includes(s); })) return;
-    var name = (a.textContent || '').replace(/\s+/g,' ').trim();
-    if (name.length < 2 || name.length > 80 || /^\d+$/.test(name)) return;
-    if (/^(see|view|follow|like|share|comment|join|cancel|confirm|ignore|delete|more|less|edit|add|remove|report|block|facebook|home|menu|search|notifications|messenger)$/i.test(name)) return;
-    var full = href.startsWith('/') ? 'https://www.facebook.com' + href : href;
-    var key = name.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      members.push({ fullName: name, email: '' });
-    }
-  });
-
-  /* Fallback if too few found */
-  if (members.length < 5) {
-    doc.querySelectorAll('[role="listitem"] [dir="auto"], h3, h4').forEach(function(el) {
-      var txt = (el.textContent || '').replace(/\s+/g,' ').trim();
-      if (txt.length > 2 && txt.length < 60 && !seen.has(txt.toLowerCase())) {
-        seen.add(txt.toLowerCase());
-        members.push({ fullName: txt, email: '' });
-      }
-    });
   }
 
-  /* Match emails to members */
-  allEmails.forEach(function(email, i) {
-    if (members[i]) members[i].email = email;
+  /* ---- For each email, find the closest "More options for NAME" before it ---- */
+  // Look back up to 20000 chars for the name
+  var namePattern = /More options for ([^\n"<]{2,80})/g;
+  var results = [];
+
+  allEmails.forEach(function(item) {
+    var lookbackStart = Math.max(0, item.pos - 20000);
+    var chunk = html.substring(lookbackStart, item.pos);
+    var nm;
+    var lastName = '';
+    var tempPattern = /More options for ([^\n"<]{2,80})/g;
+    while ((nm = tempPattern.exec(chunk)) !== null) {
+      lastName = nm[1].trim();
+    }
+    var n = splitName(lastName);
+    results.push({first: n.first, last: n.last, email: item.email, date: today});
   });
 
-  /* Split names and build final records */
-  extractedData = members.map(function(m) {
-    var n = splitName(m.fullName);
-    return { first: n.first, last: n.last, email: m.email, date: today };
-  });
-
-  renderResults(extractedData);
+  extractedData = results;
+  renderResults(results);
 }
 
 function renderResults(data) {
+  document.getElementById('processing').style.display = 'none';
+
   var withEmail = data.filter(function(r){return r.email;}).length;
-  var missing = data.length - withEmail;
-  document.getElementById('stat-total').textContent = data.length;
+  var withName  = data.filter(function(r){return r.first;}).length;
+  var missing   = data.length - withName;
+
+  document.getElementById('stat-total').textContent  = data.length;
   document.getElementById('stat-emails').textContent = withEmail;
   document.getElementById('stat-missing').textContent = missing;
-  document.getElementById('stat-date').textContent = today;
+  document.getElementById('stat-date').textContent   = today;
 
   if (missing > 0) {
     var wb = document.getElementById('warn-box');
     wb.style.display = 'block';
-    wb.textContent = missing + ' member(s) have no email found in the HTML. They will still be included in the CSV with a blank email column.';
+    wb.textContent = missing + ' member(s) are missing a name. They will still appear in the CSV.';
   }
 
   var tbody = document.getElementById('results-body');
   tbody.innerHTML = '';
-  data.slice(0,300).forEach(function(r,i) {
+  data.slice(0, 300).forEach(function(r, i) {
     var tr = document.createElement('tr');
     var emailCell = r.email
       ? '<span style="color:var(--text)">' + esc(r.email) + '</span>'
       : '<span class="badge badge-no">missing</span>';
-    tr.innerHTML = '<td class="col-num" style="color:var(--text3)">'+(i+1)+'</td>'
-      +'<td class="col-first">'+esc(r.first)+'</td>'
-      +'<td class="col-last">'+esc(r.last)+'</td>'
-      +'<td class="col-email">'+emailCell+'</td>'
-      +'<td class="col-date" style="color:var(--text2)">'+esc(r.date)+'</td>';
+    var nameCell = r.first || '<span class="badge badge-no">missing</span>';
+    tr.innerHTML =
+      '<td class="col-num" style="color:var(--text3)">'+(i+1)+'</td>' +
+      '<td class="col-first">'+(r.first ? esc(r.first) : '<span class="badge badge-no">?</span>')+'</td>' +
+      '<td class="col-last">'+esc(r.last)+'</td>' +
+      '<td class="col-email">'+emailCell+'</td>' +
+      '<td class="col-date" style="color:var(--text2)">'+esc(r.date)+'</td>';
     tbody.appendChild(tr);
   });
+
   if (data.length > 300) {
     var tr = document.createElement('tr');
     tr.innerHTML = '<td colspan="5" style="text-align:center;color:var(--text3);padding:14px;font-size:13px">... and '+(data.length-300)+' more — all included in the CSV</td>';
     tbody.appendChild(tr);
   }
 
-  document.getElementById('drop-zone').style.display = 'none';
   document.getElementById('results-area').style.display = 'block';
 }
 
@@ -426,7 +409,7 @@ function exportCSV() {
     rows.push([r.first, r.last, r.email, r.date]);
   });
   var csv = rows.map(function(r) {
-    return r.map(function(v) { return '"' + String(v).replace(/"/g,'""') + '"'; }).join(',');
+    return r.map(function(v){ return '"'+String(v).replace(/"/g,'""')+'"'; }).join(',');
   }).join('\r\n');
   var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   var a = document.createElement('a');
@@ -439,6 +422,7 @@ function resetParser() {
   extractedData = [];
   document.getElementById('file-input').value = '';
   document.getElementById('drop-zone').style.display = 'block';
+  document.getElementById('processing').style.display = 'none';
   document.getElementById('results-area').style.display = 'none';
   document.getElementById('warn-box').style.display = 'none';
 }
